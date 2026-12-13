@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0a0a1a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <title>大球吃小球</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0a0a1a;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            touch-action: none;
+            overscroll-behavior: none;
+            orientation: landscape;
+        }
+
+        /* 强制横屏提示 */
+        #rotateTip {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #0a0a1a;
+            color: #fff;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            z-index: 9999;
+            text-align: center;
+            padding: 20px;
+        }
+        @media screen and (orientation: portrait) {
+            #rotateTip { display: flex; }
+        }
+
+        #game {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ====== 通用覆盖层 ====== */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: opacity 0.3s ease;
+        }
+
+        .overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* ====== 开始菜单 ====== */
+        #menu {
+            background: linear-gradient(135deg, #0a0a2e 0%, #1a0a3e 50%, #0a1a3e 100%);
+        }
+
+        .menu-title {
+            font-size: clamp(32px, 10vw, 56px);
+            font-weight: 900;
+            background: linear-gradient(90deg, #00f5d4, #00bbf9, #9b5de5, #f15bb5);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+            animation: titleGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes titleGlow {
+            0%, 100% { filter: drop-shadow(0 0 8px rgba(0, 245, 212, 0.5)); }
+            50% { filter: drop-shadow(0 0 20px rgba(155, 93, 229, 0.6)); }
+        }
+
+        .menu-subtitle {
+            color: rgba(255,255,255,0.4);
+            font-size: 14px;
+            margin-bottom: 36px;
+            letter-spacing: 4px;
+        }
+
+        .preview-balls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 30px;
+        }
+
+        .preview-ball {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            animation: floatBall 2s ease-in-out infinite;
+        }
+        .preview-ball:nth-child(1) { background: radial-gradient(circle at 35% 35%, #00f5d4, #008e7a); animation-delay: 0s; }
+        .preview-ball:nth-child(2) { background: radial-gradient(circle at 35% 35%, #fee440, #c9a800); animation-delay: 0.3s; width:28px;height:28px; }
+        .preview-ball:nth-child(3) { background: radial-gradient(circle at 35% 35%, #f15bb5, #a01270); animation-delay: 0.6s; width:52px;height:52px; }
+        .preview-ball:nth-child(4) { background: radial-gradient(circle at 35% 35%, #9b5de5, #5a1e9e); animation-delay: 0.9s; width:24px;height:24px; }
+        .preview-ball:nth-child(5) { background: radial-gradient(circle at 35% 35%, #00bbf9, #005c7e); animation-delay: 1.2s; }
+
+        @keyframes floatBall {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+            width: min(280px, 80vw);
+        }
+
+        .name-input {
+            width: 100%;
+            padding: 14px 20px;
+            border-radius: 30px;
+            border: 2px solid rgba(0, 245, 212, 0.3);
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+            font-size: 16px;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .name-input::placeholder { color: rgba(255,255,255,0.3); }
+        .name-input:focus { border-color: #00f5d4; }
+
+        .color-picker {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+        }
+
+        .color-btn {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+        .color-btn.selected {
+            border-color: #fff;
+            transform: scale(1.2);
+        }
+
+        .btn {
+            padding: 14px 48px;
+            border-radius: 30px;
+            border: none;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.2s;
+            color: #fff;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #00f5d4, #00bbf9);
+            box-shadow: 0 4px 20px rgba(0, 245, 212, 0.4);
+        }
+
+        .btn-primary:active { transform: scale(0.95); }
+
+        .tips {
+            margin-top: 24px;
+            color: rgba(255,255,255,0.25);
+            font-size: 12px;
+            line-height: 1.8;
+            text-align: center;
+        }
+
+        /* ====== 游戏HUD ====== */
+        #hud {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        #hud.hidden { display: none; }
+
+        .hud-top-right {
+            position: absolute;
+            top: max(12px, env(safe-area-inset-top));
+            right: 12px;
+            width: 150px;
+        }
+
+        .leaderboard {
+            background: transparent;
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+
+        .leaderboard-title {
+            color: rgba(255,255,255,0.5);
+            font-size: 11px;
+            text-align: right;
+            margin-bottom: 4px;
+            letter-spacing: 1px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .lb-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.85);
+            line-height: 1.7;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+        }
+
+        .lb-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            box-shadow: 0 0 4px rgba(0,0,0,0.5);
+        }
+
+        .lb-rank {
+            color: rgba(255,255,255,0.5);
+            width: 14px;
+            font-size: 10px;
+        }
+
+        .lb-name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .lb-score {
+            color: rgba(0,245,212,0.9);
+            font-size: 10px;
+        }
+
+        .lb-row.me { color: #fee440; }
+        .lb-row.me .lb-rank { color: #fee480; }
+
+        /* ====== 小地图 ====== */
+        #minimap {
+            position: absolute;
+            bottom: max(12px, env(safe-area-inset-bottom));
+            right: 12px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        /* ====== 虚拟摇杆 ====== */
+        #joystick {
+            position: absolute;
+            bottom: max(40px, calc(env(safe-area-inset-bottom) + 40px));
+            left: 40px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.06);
+            border: 2px solid rgba(255,255,255,0.12);
+            touch-action: none;
+            z-index: 60;
+        }
+
+        #joystick.hidden { display: none; }
+
+        #joystickKnob {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(0, 245, 212, 0.3);
+            border: 2px solid rgba(0, 245, 212, 0.6);
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            transition: none;
+        }
+
+        /* ====== 分裂按钮 ====== */
+        /* ====== 右下角按钮组 ====== */
+        .action-btn-group {
+            position: absolute;
+            bottom: max(24px, env(safe-area-inset-bottom));
+            right: 24px;
+            display: flex;
+            gap: 16px;
+            align-items: flex-end;
+            z-index: 60;
+        }
+
+        .action-btn {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.25);
+            background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.8);
+            font-size: 11px;
+            font-weight: 700;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+            transition: transform 0.1s, background 0.1s;
+        }
+
+        .action-btn .icon {
+            font-size: 20px;
+            margin-bottom: 2px;
+        }
+
+        .action-btn:active {
+            transform: scale(0.92);
+            background: rgba(255,255,255,0.15);
+        }
+
+        .action-btn.disabled {
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        #spitBtn { border-color: rgba(0, 245, 212, 0.4); color: rgba(0, 245, 212, 0.9); }
+        #splitBtn { border-color: rgba(241, 91, 181, 0.4); color: rgba(241, 91, 181, 0.9); }
+
+        /* ====== 游戏结束界面 ====== */
+        #gameover {
+            background: rgba(5, 5, 15, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        .go-title {
+            font-size: 36px;
+            font-weight: 900;
+            color: #f15bb5;
+            margin-bottom: 6px;
+        }
+
+        .go-subtitle {
+            color: rgba(255,255,255,0.4);
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+
+        .go-stats {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 800;
+            color: #00f5d4;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: rgba(255,255,255,0.4);
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="game"></canvas>
+
+    <!-- 横屏提示 -->
+    <div id="rotateTip">
+        <div style="font-size:24px;margin-bottom:12px;">请横屏游戏</div>
+        <div style="color:rgba(255,255,255,0.5);font-size:14px;">将手机横放以获得最佳体验</div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+        <div class="hud-top-right">
+            <div class="leaderboard">
+                <div class="leaderboard-title">排行榜</div>
+                <div id="lbList"></div>
+            </div>
+        </div>
+        <canvas id="minimap" width="120" height="120"></canvas>
+    </div>
+
+    <!-- 虚拟摇杆 -->
+    <div id="joystick" class="hidden">
+        <div id="joystickKnob"></div>
+    </div>
+
+    <!-- 右下角操作按钮 -->
+    <div class="action-btn-group" id="actionGroup" style="display:none;">
+        <div id="spitBtn" class="action-btn"><span class="icon">●</span>吐孢子</div>
+        <div id="splitBtn" class="action-btn"><span class="icon">◐</span>分裂</div>
+    </div>
+
+    <!-- 开始菜单 -->
+    <div id="menu" class="overlay">
+        <div class="preview-balls">
+            <div class="preview-ball"></div>
+            <div class="preview-ball"></div>
+            <div class="preview-ball"></div>
+            <div class="preview-ball"></div>
+            <div class="preview-ball"></div>
+        </div>
+        <h1 class="menu-title">大球吃小球</h1>
+        <p class="menu-subtitle">B A L L S   B A T T L E</p>
+        <div class="input-group">
+            <input type="text" class="name-input" id="nameInput" placeholder="输入你的名字" maxlength="10" value="玩家">
+        </div>
+        <div class="color-picker" id="colorPicker"></div>
+        <button class="btn btn-primary" id="startBtn">开始游戏</button>
+        <div class="tips">
+            摇杆控制移动 · 吃食物变大 · 吞并比你小的球<br>
+            点击吐孢子 · 点击分裂追击 · 横屏体验更佳
+        </div>
+    </div>
+
+    <!-- 游戏结束 -->
+    <div id="gameover" class="overlay hidden">
+        <h2 class="go-title">游戏结束</h2>
+        <p class="go-subtitle" id="goCause">你被吞并了</p>
+        <div class="go-stats">
+            <div class="stat-item">
+                <div class="stat-value" id="finalScore">0</div>
+                <div class="stat-label">最终分数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="finalRank">#1</div>
+                <div class="stat-label">最终排名</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="finalTime">0:00</div>
+                <div class="stat-label">存活时间</div>
+            </div>
+        </div>
+        <button class="btn btn-primary" id="restartBtn">再来一局</button>
+    </div>
+
+    <script>
+    'use strict';
+
+    // ============================================================
+    //  游戏配置
+    // ============================================================
+    const CONFIG = {
+        WORLD_W: 4000,           // 世界宽度
+        WORLD_H: 4000,           // 世界高度
+        FOOD_NUM: 600,           // 食物数量
+        AI_NUM: 18,              // AI球球数量
+        PLAYER_INIT_R: 22,       // 玩家初始半径
+        FOOD_MIN_R: 4,           // 食物最小半径
+        FOOD_MAX_R: 8,           // 食物最大半径
+        AI_INIT_AREA: 2700,      // AI统一初始面积
+        AI_INIT_R: 29.3,         // AI统一初始半径 = sqrt(2700/π)
+        BASE_SPEED: 4.0,         // 基础速度
+        EAT_RATIO: 0.6,          // 吞并判定：圆心距 < 大球半径 * 此值
+        GRID_SIZE: 50,           // 背景网格大小
+        CHASE_TIMEOUT: 6000,     // AI追逐同一目标的最长时间(毫秒)，超过后放弃
+        PLAYER_PROTECT: 8000,    // 开局保护期(毫秒)，期间AI不主动追玩家
+        MIN_SPLIT_R: 35,         // 分裂最小半径，低于此值不能分裂
+        SPLIT_COOLDOWN: 6000,    // 分裂后合并冷却时间(毫秒)，6秒后才可合体
+        MAX_PARTS: 16,           // 最大分身数量（包括本体）
+        SPIT_RATIO: 0.06,        // 吐孢子体积占当前面积比例(6%)
+        // 刺球（病毒）
+        VIRUS_NUM: 20,            // 刺球固定数量
+        VIRUS_MIN_AREA: 2000,     // 刺球最小面积
+        VIRUS_MAX_AREA: 3000,     // 刺球最大面积
+        VIRUS_RESPAWN_TIME: 60000,// 刺球补充倒计时(毫秒)
+        // AI逃跑反应延迟
+        AI_FLEE_DELAY: 500,       // AI检测到威胁后0.5秒才逃跑
+        // 食物刷新
+        FOOD_RUSH_INTERVAL: 60000,// 每分钟刷新一次
+        FOOD_RUSH_AMOUNT: 80,     // 每次刷新食物数量
+    };
+
+    // 颜色列表
+    const COLORS = [
+        '#00f5d4', '#00bbf9', '#9b5de5', '#f15bb5',
+        '#fee440', '#ff6b6b', '#06d6a0', '#118ab2',
+        '#ef476f', '#ffd166', '#73d2de', '#b5179e',
+    ];
+
+    // AI 名字池
+    const AI_NAMES = [
+        '球霸', '小可爱', '大魔王', '吞吞兽', '肥肥球', '闪电', '泡泡', '巨无霸',
+        '圆滚滚', '食神', '小虾米', '大胃王', '滚筒', '弹弹', '圆圆', '飘飘',
+        '胖虎', '小瘦子',
+    ];
+
+    // ============================================================
+    //  球球类 —— 对应C代码的 struct Sprite
+    // ============================================================
+    class Ball {
+        constructor(x, y, r, color, name) {
+            this.x = x;
+            this.y = y;
+            this.r = r;
+            this.color = color;
+            this.name = name;
+            this.vx = 0;          // 速度x
+            this.vy = 0;          // 速度y
+            this.isDie = false;   // 是否死亡
+            this.score = 0;       // 分数
+            this.isPlayer = false; // 是否是玩家
+            this.isAI = false;     // 是否是AI
+            this.isFood = false;   // 是否是食物
+            this.targetX = x;      // AI目标
+            this.targetY = y;
+            this.spawnTime = Date.now();
+            this.nameColor = this.lightenColor(color, 60);
+            this.chaseTarget = null;  // 当前追逐的目标
+            this.chaseStartTime = 0;  // 开始追逐目标的时间
+            this.chaseCooldownUntil = 0; // 追逐冷却结束时间
+            this.isSpore = false;     // 是否是吐出的孢子
+            this.owner = null;        // 孢子所属玩家
+            this.isSplitPart = false; // 是否是玩家分身
+            this.mergeTimer = 0;      // 分身可合并的时间
+            this.mergeWith = null;    // 分身要和谁合并
+            this.threatDetectedTime = 0; // 检测到威胁的时间戳
+            this.lastThreat = null;   // 上次检测到的威胁
+            this.launchVx = 0;        // 弹射速度（独立于移动速度）
+            this.launchVy = 0;
+            this.decayAccum = 0;       // 掉体积累积器（榜单前5用）
+            this.aiGroupId = 0;        // AI分组ID（同组的AI分身不合并互相吞噬）
+            this.splitCooldownUntil = 0; // AI分裂捕食冷却
+            this.lastVolume = 0;       // AI死亡前体积（复活用）
+        }
+
+        // 计算面积
+        get area() {
+            return Math.PI * this.r * this.r;
+        }
+
+        // 速度：球越大越慢
+        getSpeed() {
+            return CONFIG.BASE_SPEED * Math.pow(22 / Math.max(this.r, 5), 0.32);
+        }
+
+        // 提亮颜色用于名字
+        lightenColor(hex, amount) {
+            let r = parseInt(hex.slice(1,3), 16);
+            let g = parseInt(hex.slice(3,5), 16);
+            let b = parseInt(hex.slice(5,7), 16);
+            r = Math.min(255, r + amount);
+            g = Math.min(255, g + amount);
+            b = Math.min(255, b + amount);
+            return `rgb(${r},${g},${b})`;
+        }
+    }
+
+    // ============================================================
+    //  全局状态
+    // ============================================================
+    let canvas, ctx;
+    let miniCanvas, miniCtx;
+    let W, H, DPR;
+    let gameState = 'menu'; // menu | playing | dead
+    let player = null;
+    let playerParts = [];   // 玩家分身数组（支持分裂）
+    let balls = [];     // 所有球球（玩家+AI）
+    let foods = [];      // 食物 + 孢子
+    let viruses = [];    // 刺球（病毒）
+    let particles = []; // 粒子效果
+    let camera = { x: 0, y: 0, scale: 1 };
+    let joystick = { active: false, dx: 0, dy: 0, baseX: 0, baseY: 0, id: null };
+    let selectedColor = COLORS[0];
+    let playerName = '玩家';
+    let gameStartTime = 0;
+    let lastFrameTime = 0;
+    let lastDieCause = '';
+    let virusRespawnTimer = 0;   // 刺球补充倒计时
+    let lastFoodRushTime = 0;    // 上次食物刷新时间
+    let nextAiGroupId = 1;       // AI分组ID计数器
+    let deadAiVolumes = [];      // 死亡AI的体积记录（复活用）
+
+    // ============================================================
+    //  初始化Canvas
+    // ============================================================
+    function initCanvas() {
+        canvas = document.getElementById('game');
+        ctx = canvas.getContext('2d');
+        miniCanvas = document.getElementById('minimap');
+        miniCtx = miniCanvas.getContext('2d');
+        resize();
+        window.addEventListener('resize', resize);
+    }
+
+    function resize() {
+        DPR = window.devicePixelRatio || 1;
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = W * DPR;
+        canvas.height = H * DPR;
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+
+    // ============================================================
+    //  工具函数
+    // ============================================================
+    function distance(a, b) {
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function rand(min, max) {
+        return min + Math.random() * (max - min);
+    }
+
+    function randInt(min, max) {
+        return Math.floor(rand(min, max + 1));
+    }
+
+    function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+    }
+
+    function randomColor() {
+        return COLORS[randInt(0, COLORS.length - 1)];
+    }
+
+    // ============================================================
+    //  初始化游戏数据 —— 对应C代码的 init()
+    // ============================================================
+    function initGame() {
+        balls = [];
+        foods = [];
+        viruses = [];
+        particles = [];
+        playerParts = [];
+        lastDieCause = '';
+        virusRespawnTimer = 0;
+        lastFoodRushTime = Date.now();
+        nextAiGroupId = 1;
+        deadAiVolumes = [];
+
+        // 创建玩家
+        player = new Ball(
+            CONFIG.WORLD_W / 2,
+            CONFIG.WORLD_H / 2,
+            CONFIG.PLAYER_INIT_R,
+            selectedColor,
+            playerName || '玩家'
+        );
+        player.isPlayer = true;
+        playerParts.push(player);
+        balls.push(player);
+
+        // 创建AI球球 —— 统一初始体积
+        for (let i = 0; i < CONFIG.AI_NUM; i++) {
+            let r = CONFIG.AI_INIT_R;
+            let x = rand(r, CONFIG.WORLD_W - r);
+            let y = rand(r, CONFIG.WORLD_H - r);
+            let ai = new Ball(x, y, r, randomColor(), AI_NAMES[i % AI_NAMES.length]);
+            ai.isAI = true;
+            ai.aiGroupId = nextAiGroupId++;
+            balls.push(ai);
+        }
+
+        // 创建食物
+        for (let i = 0; i < CONFIG.FOOD_NUM; i++) {
+            spawnFood();
+        }
+
+        // 创建刺球 —— 均匀分布
+        initViruses();
+
+        // 摄像机初始位置
+        camera.x = player.x;
+        camera.y = player.y;
+        camera.scale = 1;
+
+        gameStartTime = Date.now();
+        lastFrameTime = performance.now();
+    }
+
+    function spawnFood() {
+        let r = rand(CONFIG.FOOD_MIN_R, CONFIG.FOOD_MAX_R);
+        let x = rand(r, CONFIG.WORLD_W - r);
+        let y = rand(r, CONFIG.WORLD_H - r);
+        let food = new Ball(x, y, r, randomColor(), '');
+        food.isFood = true;
+        foods.push(food);
+    }
+
+    // ============================================================
+    //  刺球（病毒）系统
+    // ============================================================
+    function initViruses() {
+        viruses = [];
+        // 用网格均匀分布：5列x4行=20个
+        let cols = 5, rows = 4;
+        let cellW = CONFIG.WORLD_W / cols;
+        let cellH = CONFIG.WORLD_H / rows;
+        for (let c = 0; c < cols; c++) {
+            for (let r = 0; r < rows; r++) {
+                // 在每个格子内随机位置
+                let x = cellW * c + rand(cellW * 0.2, cellW * 0.8);
+                let y = cellH * r + rand(cellH * 0.2, cellH * 0.8);
+                let area = rand(CONFIG.VIRUS_MIN_AREA, CONFIG.VIRUS_MAX_AREA);
+                let radius = Math.sqrt(area / Math.PI);
+                viruses.push({
+                    x: x, y: y, r: radius,
+                    area: area,
+                    isDie: false,
+                    rotation: rand(0, Math.PI * 2),
+                });
+            }
+        }
+    }
+
+    function spawnVirus() {
+        let area = rand(CONFIG.VIRUS_MIN_AREA, CONFIG.VIRUS_MAX_AREA);
+        let radius = Math.sqrt(area / Math.PI);
+        let x = rand(radius, CONFIG.WORLD_W - radius);
+        let y = rand(radius, CONFIG.WORLD_H - radius);
+        viruses.push({
+            x: x, y: y, r: radius,
+            area: area,
+            isDie: false,
+            rotation: rand(0, Math.PI * 2),
+        });
+    }
+
+    // 刺球碰撞检测：大于刺球的球碰到后喷射孢子并减体积
+    function checkVirusCollide() {
+        // === 孢子推刺球：移动的孢子碰到刺球后，刺球变大并向后退 ===
+        for (let food of foods) {
+            if (food.isDie || !food.isSpore) continue;
+            for (let v of viruses) {
+                if (v.isDie) continue;
+                let d = distance(food, v);
+                if (d < v.r + food.r) {
+                    // 刺球吃到孢子：体积增加孢子面积的1/2
+                    let growArea = food.area * 0.5;
+                    v.area += growArea;
+                    v.r = Math.sqrt(v.area / Math.PI);
+
+                    // 向后退一段固定距离 = 刺球当前半径（沿孢子飞行方向）
+                    let sporeSpeed = Math.sqrt(food.vx * food.vx + food.vy * food.vy);
+                    if (sporeSpeed > 0.1) {
+                        let dirX = food.vx / sporeSpeed;
+                        let dirY = food.vy / sporeSpeed;
+                        v.x += dirX * v.r;
+                        v.y += dirY * v.r;
+                        v.x = clamp(v.x, v.r, CONFIG.WORLD_W - v.r);
+                        v.y = clamp(v.y, v.r, CONFIG.WORLD_H - v.r);
+                    }
+
+                    food.isDie = true;
+                    createParticles(v.x, v.y, '#00ff88', 6);
+                    break;
+                }
+            }
+        }
+
+        // === 大球碰刺球：触发喷射 ===
+        for (let ball of balls) {
+            if (ball.isDie || ball.isFood) continue;
+            for (let v of viruses) {
+                if (v.isDie) continue;
+                let d = distance(ball, v);
+                // 只有大于刺球的球才会触发，且圆心距小于球半径（刺球中心被球覆盖）
+                if (ball.r > v.r && d < ball.r) {
+                    // 触发！刺球消失
+                    v.isDie = true;
+                    createParticles(v.x, v.y, '#00ff88', 20);
+
+                    // 向四周发射一圈孢子，总体积为球当前体积的25%
+                    let ejectArea = ball.area * 0.25;
+                    let sporeCount = 10;
+                    let sporeArea = ejectArea / sporeCount;
+                    let sporeR = Math.sqrt(sporeArea / Math.PI);
+
+                    for (let i = 0; i < sporeCount; i++) {
+                        let angle = (Math.PI * 2 / sporeCount) * i + rand(-0.1, 0.1);
+                        let spore = new Ball(
+                            ball.x + Math.cos(angle) * ball.r,
+                            ball.y + Math.sin(angle) * ball.r,
+                            sporeR,
+                            ball.color,
+                            ''
+                        );
+                        spore.isFood = true;
+                        spore.isSpore = true;
+                        spore.owner = ball;
+                        spore.vx = Math.cos(angle) * 10;
+                        spore.vy = Math.sin(angle) * 10;
+                        foods.push(spore);
+                    }
+
+                    // 减小球体积
+                    let newArea = ball.area - ejectArea;
+                    ball.r = Math.sqrt(Math.max(newArea, 100) / Math.PI);
+
+                    // 只触发一个刺球（避免一次碰多个）
+                    break;
+                }
+            }
+        }
+        // 清理消失的刺球
+        let aliveCount = viruses.filter(v => !v.isDie).length;
+        viruses = viruses.filter(v => !v.isDie);
+
+        // 如果刺球数量不足，启动1分钟倒计时
+        if (aliveCount < CONFIG.VIRUS_NUM && virusRespawnTimer === 0) {
+            virusRespawnTimer = Date.now();
+        }
+        // 倒计时到，补充缺失的刺球
+        if (virusRespawnTimer > 0 && Date.now() - virusRespawnTimer >= CONFIG.VIRUS_RESPAWN_TIME) {
+            let need = CONFIG.VIRUS_NUM - viruses.length;
+            for (let i = 0; i < need; i++) {
+                spawnVirus();
+            }
+            virusRespawnTimer = 0;
+        }
+    }
+
+    // ============================================================
+    //  食物刷新（每分钟随机一处大量刷新）
+    // ============================================================
+    function checkFoodRush() {
+        let now = Date.now();
+        if (now - lastFoodRushTime >= CONFIG.FOOD_RUSH_INTERVAL) {
+            // 随机选一个中心点
+            let cx = rand(300, CONFIG.WORLD_W - 300);
+            let cy = rand(300, CONFIG.WORLD_H - 300);
+            let radius = 200; // 刷新范围半径
+            for (let i = 0; i < CONFIG.FOOD_RUSH_AMOUNT; i++) {
+                let angle = rand(0, Math.PI * 2);
+                let dist = rand(0, radius);
+                let x = clamp(cx + Math.cos(angle) * dist, 10, CONFIG.WORLD_W - 10);
+                let y = clamp(cy + Math.sin(angle) * dist, 10, CONFIG.WORLD_H - 10);
+                let r = rand(CONFIG.FOOD_MIN_R, CONFIG.FOOD_MAX_R);
+                let food = new Ball(x, y, r, randomColor(), '');
+                food.isFood = true;
+                foods.push(food);
+            }
+            // 生成粒子效果提示
+            createParticles(cx, cy, '#fee440', 30);
+            lastFoodRushTime = now;
+        }
+    }
+
+    // ============================================================
+    //  榜单前5掉体积（每秒0.5%当前体积，以食物形式散落地图）
+    // ============================================================
+    function decayTopBalls(dt) {
+        let sorted = [...balls].filter(b => !b.isDie && !b.isFood).sort((a, b) => b.r - a.r);
+        let top5 = sorted.slice(0, 5);
+        let decayRate = 0.005; // 每秒0.5%
+
+        for (let ball of top5) {
+            let lostArea = ball.area * decayRate * dt / 60; // /60因为dt是60fps标准化
+            if (lostArea <= 0) continue;
+            ball.r = Math.sqrt(Math.max(ball.area - lostArea, 100) / Math.PI);
+
+            // 累积掉落体积，够一个食物就生成
+            ball.decayAccum = (ball.decayAccum || 0) + lostArea;
+            let foodThreshold = Math.PI * CONFIG.FOOD_MIN_R * CONFIG.FOOD_MIN_R;
+            // 安全上限：防止异常值导致死循环
+            let decayLoopCount = 0;
+            while (ball.decayAccum >= foodThreshold && decayLoopCount < 20) {
+                let foodArea = foodThreshold;
+                ball.decayAccum -= foodThreshold;
+                let foodR = Math.sqrt(foodArea / Math.PI);
+                foodR = clamp(foodR, CONFIG.FOOD_MIN_R, CONFIG.FOOD_MAX_R);
+                let x = rand(10, CONFIG.WORLD_W - 10);
+                let y = rand(10, CONFIG.WORLD_H - 10);
+                let food = new Ball(x, y, foodR, ball.color, '');
+                food.isFood = true;
+                foods.push(food);
+                decayLoopCount++;
+            }
+            // 超过安全上限，重置累积器防止无限增长
+            if (decayLoopCount >= 20) ball.decayAccum = 0;
+        }
+    }
+
+    // ============================================================
+    //  玩家移动（支持多分身）
+    // ============================================================
+    function updatePlayer(dt) {
+        for (let part of playerParts) {
+            if (part.isDie) continue;
+
+            let speed = part.getSpeed();
+            let len = Math.sqrt(joystick.dx * joystick.dx + joystick.dy * joystick.dy);
+            let moveVx = 0, moveVy = 0;
+            if (len > 0.1) {
+                let nx = joystick.dx / Math.max(len, 1);
+                let ny = joystick.dy / Math.max(len, 1);
+                let power = Math.min(len / 50, 1);
+                moveVx = nx * speed * power;
+                moveVy = ny * speed * power;
+            }
+
+            // 弹射速度独立衰减（不被摇杆覆盖）
+            part.launchVx *= 0.93;
+            part.launchVy *= 0.93;
+            if (Math.abs(part.launchVx) < 0.1) part.launchVx = 0;
+            if (Math.abs(part.launchVy) < 0.1) part.launchVy = 0;
+
+            // 总速度 = 移动速度 + 弹射速度
+            part.vx = moveVx + part.launchVx;
+            part.vy = moveVy + part.launchVy;
+
+            part.x += part.vx * dt;
+            part.y += part.vy * dt;
+
+            // 边界限制
+            part.x = clamp(part.x, part.r, CONFIG.WORLD_W - part.r);
+            part.y = clamp(part.y, part.r, CONFIG.WORLD_H - part.r);
+        }
+
+        // 分身之间互相吸引、合并（支持多个分身）
+        let now = Date.now();
+        let alive = playerParts.filter(p => !p.isDie);
+        let isIdle = Math.abs(joystick.dx) < 0.1 && Math.abs(joystick.dy) < 0.1;
+
+        if (isIdle && alive.length > 1) {
+            // === 静止时：所有分身朝最大的分身靠拢 ===
+            let largest = alive.reduce((max, p) => p.r > max.r ? p : max, alive[0]);
+
+            for (let part of alive) {
+                if (part === largest) continue;
+                let dx = largest.x - part.x;
+                let dy = largest.y - part.y;
+                let d = Math.sqrt(dx * dx + dy * dy);
+                if (d < 0.01) continue; // 完全重合，跳过
+                let touchDist = part.r + largest.r; // 两球半径之和=刚好贴近
+                let mergeReady = now > part.mergeTimer && now > largest.mergeTimer;
+
+                if (d > touchDist) {
+                    // 还没贴近：直接移动位置朝最大分身靠近
+                    let pullSpeed = part.getSpeed() * 0.6 * dt;
+                    let moveAmount = Math.min(pullSpeed, d - touchDist * 0.9); // 不超过到贴近距离的量
+                    if (moveAmount > 0) {
+                        part.x += (dx / d) * moveAmount;
+                        part.y += (dy / d) * moveAmount;
+                    }
+                } else if (mergeReady) {
+                    // 已贴近且冷却已过：继续靠近准备合体
+                    let pullSpeed = part.getSpeed() * 0.4 * dt;
+                    let moveAmount = Math.min(pullSpeed, d * 0.5);
+                    if (moveAmount > 0) {
+                        part.x += (dx / d) * moveAmount;
+                        part.y += (dy / d) * moveAmount;
+                    }
+                    // 合体判定：距离足够近且冷却已过
+                    if (d < (part.r + largest.r) * 0.4) {
+                        let totalArea = part.area + largest.area;
+                        largest.r = Math.sqrt(totalArea / Math.PI);
+                        largest.x = (largest.x + part.x) / 2;
+                        largest.y = (largest.y + part.y) / 2;
+                        largest.mergeTimer = 0;
+                        part.isDie = true;
+                        createParticles(largest.x, largest.y, largest.color, 8);
+                    }
+                }
+                // else: 刚好贴近但冷却未过 → 停在这里不合体
+            }
+        } else {
+            // === 移动时：两两互相吸引（保持分身不散开）===
+            for (let i = 0; i < playerParts.length; i++) {
+                let a = playerParts[i];
+                if (a.isDie) continue;
+                for (let j = i + 1; j < playerParts.length; j++) {
+                    let b = playerParts[j];
+                    if (b.isDie) continue;
+
+                    let dx = b.x - a.x;
+                    let dy = b.y - a.y;
+                    let d = Math.sqrt(dx * dx + dy * dy);
+                    if (d < 0.01) continue;
+
+                    if (d > a.r + b.r) {
+                        // 直接移动位置互相靠近
+                        let pullSpeed = Math.min(a.getSpeed(), b.getSpeed()) * 0.15 * dt;
+                        let moveAmount = Math.min(pullSpeed, (d - a.r - b.r) * 0.5);
+                        if (moveAmount > 0) {
+                            a.x += (dx / d) * moveAmount;
+                            a.y += (dy / d) * moveAmount;
+                            b.x -= (dx / d) * moveAmount;
+                            b.y -= (dy / d) * moveAmount;
+                        }
+                    }
+
+                    let mergeReady = now > a.mergeTimer && now > b.mergeTimer;
+                    if (d < (a.r + b.r) * 0.4 && mergeReady) {
+                        let totalArea = a.area + b.area;
+                        a.r = Math.sqrt(totalArea / Math.PI);
+                        a.x = (a.x + b.x) / 2;
+                        a.y = (a.y + b.y) / 2;
+                        a.mergeTimer = 0;
+                        b.isDie = true;
+                        createParticles(a.x, a.y, a.color, 8);
+                    }
+                }
+            }
+        }
+        // 清理已合并/死亡的分身
+        playerParts = playerParts.filter(p => !p.isDie);
+        // 如果只剩一个分身，标记为本体
+        if (playerParts.length === 1) {
+            playerParts[0].isSplitPart = false;
+            player = playerParts[0];
+        }
+    }
+
+    // ============================================================
+    //  AI移动 —— 修复原C代码的bug
+    //  原代码问题：所有AI追同一食物，且chase()只移动x方向
+    //  改进：每个AI独立寻找目标，同时考虑追击和逃跑
+    // ============================================================
+    function updateAI(dt) {
+        for (let ball of balls) {
+            if (!ball.isAI || ball.isDie) continue;
+
+            let speed = ball.getSpeed();
+            let bestFood = null;
+            let bestFoodDist = Infinity;
+            let threat = null;
+            let threatDist = Infinity;
+            let prey = null;
+            let preyDist = Infinity;
+
+            // 寻找最近食物
+            for (let food of foods) {
+                if (food.isDie) continue;
+                let d = distance(ball, food);
+                if (d < bestFoodDist) {
+                    bestFoodDist = d;
+                    bestFood = food;
+                }
+            }
+
+            // 检查周围的球球
+            for (let other of balls) {
+                if (other === ball || other.isDie) continue;
+                let d = distance(ball, other);
+                if (d > 400) continue; // 只关注附近的球
+
+                if (other.r > ball.r * 1.1) {
+                    // 威胁
+                    if (d < threatDist) {
+                        threatDist = d;
+                        threat = other;
+                    }
+                } else if (ball.r > other.r * 1.1) {
+                    // 猎物
+                    if (d < preyDist) {
+                        preyDist = d;
+                        prey = other;
+                    }
+                }
+            }
+
+            // 决策优先级：逃跑 > 追猎物 > 分裂捕食 > 吃食物
+            let tx, ty;
+            let giveUpChase = false; // 是否放弃当前追逐
+            let now = Date.now();
+
+            // 检查追逐冷却：刚放弃追逐后会有一段冷却期不追猎物
+            let inChaseCooldown = ball.chaseCooldownUntil && now < ball.chaseCooldownUntil;
+
+            // 检查追逐超时：追同一目标超过6秒就放弃
+            if (prey && !inChaseCooldown) {
+                if (ball.chaseTarget === prey) {
+                    // 还在追同一个目标，检查是否超时
+                    if (now - ball.chaseStartTime > CONFIG.CHASE_TIMEOUT) {
+                        giveUpChase = true; // 追太久了，放弃
+                    }
+                } else {
+                    // 换了新目标，重置计时器
+                    ball.chaseTarget = prey;
+                    ball.chaseStartTime = now;
+                }
+            } else if (!prey) {
+                // 没有猎物了，清空追逐记录
+                ball.chaseTarget = null;
+            }
+
+            // 开局保护期：游戏开始后一段时间内，AI不追玩家
+            let inProtect = (now - gameStartTime) < CONFIG.PLAYER_PROTECT;
+
+            // === 逃跑延迟机制 ===
+            // 检测到威胁后不立即逃跑，等0.5秒反应时间
+            let shouldFlee = false;
+            if (threat && threatDist < 250) {
+                if (ball.lastThreat === threat) {
+                    // 同一个威胁，检查是否过了反应时间
+                    if (now - ball.threatDetectedTime >= CONFIG.AI_FLEE_DELAY) {
+                        shouldFlee = true;
+                    }
+                    // 反应时间内继续朝原方向移动（不逃跑也不追猎物）
+                } else {
+                    // 新威胁，记录检测时间
+                    ball.lastThreat = threat;
+                    ball.threatDetectedTime = now;
+                }
+            } else {
+                // 没有威胁了，清空记录
+                ball.lastThreat = null;
+                ball.threatDetectedTime = 0;
+            }
+
+            // === 分裂捕食检测 ===
+            // 查找单次分裂后可吞噬的猎物（猎物在分裂弹射范围内，且分裂后比猎物大）
+            let splitPrey = null;
+            let splitPreyDist = Infinity;
+            let canSplit = ball.r >= CONFIG.MIN_SPLIT_R &&
+                           (!ball.splitCooldownUntil || now > ball.splitCooldownUntil);
+            // 检查同组AI分身数量上限（同组最多4个）
+            if (canSplit) {
+                let sameGroupCount = 0;
+                for (let b of balls) {
+                    if (b.isAI && !b.isDie && b.aiGroupId === ball.aiGroupId) sameGroupCount++;
+                }
+                if (sameGroupCount >= 4) canSplit = false;
+            }
+            if (canSplit && !shouldFlee && !(threat && threatDist < 250)) {
+                let splitRange = ball.r * 5; // 分裂弹射可达范围
+                let splitR = ball.r / Math.sqrt(2); // 分裂后的半径
+                for (let other of balls) {
+                    if (other === ball || other.isDie || other.isFood) continue;
+                    // 同组AI分身不互相捕食
+                    if (ball.aiGroupId > 0 && other.aiGroupId === ball.aiGroupId) continue;
+                    let d = distance(ball, other);
+                    if (d > splitRange || d < ball.r * 1.5) continue; // 太远或太近不分裂
+                    // 猎物必须比分裂后的球小（可吞噬），但又不能太小（值得分裂）
+                    if (other.r < splitR * 0.85 && other.r > ball.r * 0.25) {
+                        if (d < splitPreyDist) {
+                            splitPreyDist = d;
+                            splitPrey = other;
+                        }
+                    }
+                }
+            }
+
+            if (shouldFlee) {
+                // 逃跑：远离威胁
+                tx = ball.x - (threat.x - ball.x);
+                ty = ball.y - (threat.y - ball.y);
+                speed *= 1.1; // 逃跑加速
+            } else if (threat && threatDist < 250) {
+                // 反应延迟期内：继续吃食物或随机游走，不逃跑
+                if (bestFood) {
+                    tx = bestFood.x;
+                    ty = bestFood.y;
+                } else {
+                    if (!ball.wanderTimer || now - ball.wanderTimer > 2000) {
+                        ball.wanderX = rand(0, CONFIG.WORLD_W);
+                        ball.wanderY = rand(0, CONFIG.WORLD_H);
+                        ball.wanderTimer = now;
+                    }
+                    tx = ball.wanderX;
+                    ty = ball.wanderY;
+                }
+            } else if (prey && preyDist < 300 && !giveUpChase && !inChaseCooldown && !(inProtect && prey.isPlayer)) {
+                // 追击猎物（追逐超时/冷却中/开局保护期内不追玩家时跳过）
+                tx = prey.x;
+                ty = prey.y;
+            } else if (splitPrey) {
+                // === 分裂捕食：朝猎物方向分裂 ===
+                let dx = splitPrey.x - ball.x;
+                let dy = splitPrey.y - ball.y;
+                let d = Math.sqrt(dx * dx + dy * dy);
+                let dirX = dx / d;
+                let dirY = dy / d;
+
+                // 执行分裂
+                let originalR = ball.r;
+                let newR = ball.r / Math.sqrt(2);
+                ball.r = newR;
+
+                let split = new Ball(
+                    ball.x + dirX * newR,
+                    ball.y + dirY * newR,
+                    newR,
+                    ball.color,
+                    ball.name
+                );
+                split.isAI = true;
+                split.aiGroupId = ball.aiGroupId;
+                let launchSpeed = originalR * 1.5 * 0.07;
+                split.launchVx = dirX * launchSpeed;
+                split.launchVy = dirY * launchSpeed;
+                split.mergeTimer = now + CONFIG.SPLIT_COOLDOWN;
+                ball.mergeTimer = now + CONFIG.SPLIT_COOLDOWN;
+                // 消化冷却：合并冷却 + 额外2秒缓冲（吃完要消化）
+                ball.splitCooldownUntil = now + CONFIG.SPLIT_COOLDOWN + 2000;
+                balls.push(split);
+                createParticles(ball.x, ball.y, ball.color, 8);
+
+                // 分身后朝猎物移动
+                tx = splitPrey.x;
+                ty = splitPrey.y;
+            } else if (bestFood) {
+                // 去吃食物
+                tx = bestFood.x;
+                ty = bestFood.y;
+                // 放弃追逐后进入冷却期(4秒)，冷却期内只吃食物和逃跑
+                if (giveUpChase) {
+                    ball.chaseTarget = null;
+                    ball.chaseStartTime = 0;
+                    ball.chaseCooldownUntil = now + 4000;
+                }
+            } else {
+                // 随机游走
+                if (!ball.wanderTimer || Date.now() - ball.wanderTimer > 2000) {
+                    ball.wanderX = rand(0, CONFIG.WORLD_W);
+                    ball.wanderY = rand(0, CONFIG.WORLD_H);
+                    ball.wanderTimer = Date.now();
+                }
+                tx = ball.wanderX;
+                ty = ball.wanderY;
+            }
+
+            // 朝目标移动
+            let dx = tx - ball.x;
+            let dy = ty - ball.y;
+            let d = Math.sqrt(dx * dx + dy * dy);
+
+            // 弹射速度独立衰减（复用玩家机制）
+            ball.launchVx *= 0.93;
+            ball.launchVy *= 0.93;
+            if (Math.abs(ball.launchVx) < 0.1) ball.launchVx = 0;
+            if (Math.abs(ball.launchVy) < 0.1) ball.launchVy = 0;
+
+            if (d > 1) {
+                ball.vx = (dx / d) * speed + ball.launchVx;
+                ball.vy = (dy / d) * speed + ball.launchVy;
+            } else {
+                ball.vx = ball.launchVx;
+                ball.vy = ball.launchVy;
+            }
+
+            ball.x += ball.vx * dt;
+            ball.y += ball.vy * dt;
+
+            // 边界限制
+            ball.x = clamp(ball.x, ball.r, CONFIG.WORLD_W - ball.r);
+            ball.y = clamp(ball.y, ball.r, CONFIG.WORLD_H - ball.r);
+        }
+    }
+
+    // ============================================================
+    //  AI分身合并（同组AI分身互相吸引，冷却过后合并）
+    // ============================================================
+    function updateAIMerges(dt) {
+        let now = Date.now();
+        // 按aiGroupId分组
+        let groups = {};
+        for (let ball of balls) {
+            if (!ball.isAI || ball.isDie || ball.aiGroupId === 0) continue;
+            if (!groups[ball.aiGroupId]) groups[ball.aiGroupId] = [];
+            groups[ball.aiGroupId].push(ball);
+        }
+
+        for (let gid in groups) {
+            let parts = groups[gid];
+            if (parts.length < 2) continue;
+
+            for (let i = 0; i < parts.length; i++) {
+                let a = parts[i];
+                if (a.isDie) continue;
+                for (let j = i + 1; j < parts.length; j++) {
+                    let b = parts[j];
+                    if (b.isDie) continue;
+
+                    let dx = b.x - a.x;
+                    let dy = b.y - a.y;
+                    let d = Math.sqrt(dx * dx + dy * dy);
+                    if (d < 0.01) continue;
+
+                    // 互相吸引：直接移动位置
+                    if (d > a.r + b.r) {
+                        let pullSpeed = Math.min(a.getSpeed(), b.getSpeed()) * 0.15 * dt;
+                        let moveAmount = Math.min(pullSpeed, (d - a.r - b.r) * 0.5);
+                        if (moveAmount > 0) {
+                            a.x += (dx / d) * moveAmount;
+                            a.y += (dy / d) * moveAmount;
+                            b.x -= (dx / d) * moveAmount;
+                            b.y -= (dy / d) * moveAmount;
+                        }
+                    }
+
+                    // 冷却过后合并
+                    let mergeReady = now > a.mergeTimer && now > b.mergeTimer;
+                    if (d < (a.r + b.r) * 0.5 && mergeReady) {
+                        let totalArea = a.area + b.area;
+                        a.r = Math.sqrt(totalArea / Math.PI);
+                        a.x = (a.x + b.x) / 2;
+                        a.y = (a.y + b.y) / 2;
+                        a.mergeTimer = 0;
+                        b.isDie = true;
+                        createParticles(a.x, a.y, a.color, 8);
+                    }
+                }
+            }
+        }
+    }
+
+    // ============================================================
+    //  吃食物 —— 玩家分身和AI都可以吃
+    // ============================================================
+    function checkEatFood() {
+        for (let ball of balls) {
+            if (ball.isDie || ball.isFood) continue;
+            for (let food of foods) {
+                if (food.isDie) continue;
+                if (distance(ball, food) < ball.r) {
+                    // 孢子面积完全加回，普通食物只有15%效率
+                    let gain = food.isSpore ? 1.0 : 0.15;
+                    ball.r = Math.sqrt(ball.r * ball.r + food.r * food.r * gain);
+                    ball.score += Math.floor(food.r);
+                    food.isDie = true;
+                    createParticles(food.x, food.y, food.color, 3);
+                }
+            }
+        }
+        // 清理被吃掉的食物并补充（只补充到基础数量，衰减食物是额外增加的）
+        foods = foods.filter(f => !f.isDie);
+        while (foods.length < CONFIG.FOOD_NUM) {
+            spawnFood();
+        }
+    }
+
+    // ============================================================
+    //  球球互相吞并
+    // ============================================================
+    function checkBallCollide() {
+        for (let i = 0; i < balls.length; i++) {
+            let a = balls[i];
+            if (a.isDie) continue;
+            for (let j = i + 1; j < balls.length; j++) {
+                let b = balls[j];
+                if (b.isDie) continue;
+
+                // 玩家分身之间不互相吞并
+                if ((a.isPlayer || a.isSplitPart) && (b.isPlayer || b.isSplitPart)) continue;
+                // 同组AI分身之间不互相吞并
+                if (a.aiGroupId > 0 && b.aiGroupId > 0 && a.aiGroupId === b.aiGroupId) continue;
+
+                let d = distance(a, b);
+                let big, small;
+                if (a.r > b.r * 1.1) { big = a; small = b; }
+                else if (b.r > a.r * 1.1) { big = b; small = a; }
+                else continue;
+
+                // 圆心距小于大球半径 * EAT_RATIO 时吞并
+                if (d < big.r * CONFIG.EAT_RATIO) {
+                    // 面积守恒吞并
+                    big.r = Math.sqrt(big.r * big.r + small.r * small.r);
+                    big.score += Math.floor(small.area / 10);
+                    small.isDie = true;
+                    createParticles(small.x, small.y, small.color, 15);
+
+                    // 记录死亡AI体积（复活用，过滤NaN/异常值）
+                    if (small.isAI && isFinite(small.area) && small.area > 0) {
+                        deadAiVolumes.push(small.area);
+                    }
+
+                    // 如果玩家被吃
+                    if (small.isPlayer || small.isSplitPart) {
+                        onPlayerPartDie(small, '你被 ' + big.name + ' 吞并了');
+                    }
+                }
+            }
+        }
+        // 清理死亡的球
+        balls = balls.filter(b => !b.isDie);
+        playerParts = playerParts.filter(b => !b.isDie);
+        // 如果玩家所有分身都死亡
+        if (playerParts.length === 0 && gameState === 'playing') {
+            onPlayerDead(lastDieCause || '你被吞并了');
+        }
+        // 补充AI —— 复活体积为死亡前一半（不小于初始体积），60%概率刷新在6-10名附近
+        let aiRespawnCount = 0;
+        while (balls.filter(b => b.isAI).length < CONFIG.AI_NUM && aiRespawnCount < 30) {
+            // 计算复活体积
+            let respawnArea;
+            if (deadAiVolumes.length > 0) {
+                let deadArea = deadAiVolumes.shift();
+                respawnArea = Math.max(deadArea * 0.5, CONFIG.AI_INIT_AREA);
+                // 安全检查：NaN或异常值回退到初始体积
+                if (!isFinite(respawnArea) || respawnArea <= 0) {
+                    respawnArea = CONFIG.AI_INIT_AREA;
+                }
+            } else {
+                respawnArea = CONFIG.AI_INIT_AREA;
+            }
+            let r = Math.sqrt(respawnArea / Math.PI);
+
+            // 决定刷新位置
+            let x, y;
+            let sorted = [...balls].filter(b => !b.isDie && !b.isFood).sort((a, b) => b.r - a.r);
+            let candidates610 = sorted.slice(5, 10); // 第6到10名
+
+            if (Math.random() < 0.6 && candidates610.length > 0) {
+                // 60%概率：刷新在6-10名附近（2.5倍半径外）
+                let target = candidates610[randInt(0, candidates610.length - 1)];
+                let minDist = target.r * 2.5;
+                let angle = rand(0, Math.PI * 2);
+                let dist = rand(minDist, minDist + 300);
+                x = clamp(target.x + Math.cos(angle) * dist, r, CONFIG.WORLD_W - r);
+                y = clamp(target.y + Math.sin(angle) * dist, r, CONFIG.WORLD_H - r);
+            } else {
+                // 40%概率：随机位置（远离玩家）
+                do {
+                    x = rand(r, CONFIG.WORLD_W - r);
+                    y = rand(r, CONFIG.WORLD_H - r);
+                } while (getPlayerCenter() && distance({x, y}, getPlayerCenter()) < 500);
+            }
+
+            let ai = new Ball(x, y, r, randomColor(), AI_NAMES[randInt(0, AI_NAMES.length-1)]);
+            ai.isAI = true;
+            ai.aiGroupId = nextAiGroupId++;
+            balls.push(ai);
+            aiRespawnCount++;
+        }
+    }
+
+    // ============================================================
+    //  粒子效果
+    // ============================================================
+    function createParticles(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+            let angle = rand(0, Math.PI * 2);
+            let speed = rand(1, 4);
+            particles.push({
+                x: x, y: y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                r: rand(2, 5),
+                color: color,
+                life: 1.0,
+            });
+        }
+    }
+
+    function updateParticles(dt) {
+        for (let p of particles) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vx *= 0.95;
+            p.vy *= 0.95;
+            p.life -= 0.03 * dt;
+        }
+        particles = particles.filter(p => p.life > 0);
+    }
+
+    // ============================================================
+    //  吐孢子（所有分身都吐孢子）
+    // ============================================================
+    function spitSpore() {
+        let alive = playerParts.filter(p => !p.isDie);
+        if (alive.length === 0) return;
+
+        // 方向
+        let len = Math.sqrt(joystick.dx * joystick.dx + joystick.dy * joystick.dy);
+        let dirX = len > 0.1 ? joystick.dx / Math.max(len, 1) : 1;
+        let dirY = len > 0.1 ? joystick.dy / Math.max(len, 1) : 0;
+
+        for (let part of alive) {
+            if (part.r < 12) continue; // 太小不能吐
+
+            // 孢子面积 = 当前面积的 SPIT_RATIO
+            let sporeArea = part.area * CONFIG.SPIT_RATIO;
+            let newArea = part.area - sporeArea;
+            part.r = Math.sqrt(newArea / Math.PI);
+
+            let sporeR = Math.sqrt(sporeArea / Math.PI);
+            let spore = new Ball(
+                part.x + dirX * part.r * 1.5,
+                part.y + dirY * part.r * 1.5,
+                sporeR,
+                part.color,
+                ''
+            );
+            spore.isFood = true;
+            spore.isSpore = true;
+            spore.owner = part;
+            spore.vx = dirX * 14;
+            spore.vy = dirY * 14;
+            foods.push(spore);
+
+            createParticles(part.x, part.y, part.color, 3);
+        }
+    }
+
+    // ============================================================
+    //  分裂（所有分身同时分裂，最多MAX_PARTS个，从最大的开始优先）
+    // ============================================================
+    function playerSplit() {
+        let alive = playerParts.filter(p => !p.isDie);
+        if (alive.length === 0) return;
+
+        // 计算还能新增多少个分身
+        let maxNew = CONFIG.MAX_PARTS - alive.length;
+        if (maxNew <= 0) return;
+
+        // 按半径从大到小排序（大的优先分裂）
+        let sorted = [...alive].sort((a, b) => b.r - a.r);
+
+        // 方向
+        let len = Math.sqrt(joystick.dx * joystick.dx + joystick.dy * joystick.dy);
+        let dirX = len > 0.1 ? joystick.dx / Math.max(len, 1) : 1;
+        let dirY = len > 0.1 ? joystick.dy / Math.max(len, 1) : 0;
+
+        let splitCount = 0;
+        for (let part of sorted) {
+            if (splitCount >= maxNew) break;
+            if (part.r < CONFIG.MIN_SPLIT_R) continue; // 太小不能分
+
+            let originalR = part.r;
+            let newR = part.r / Math.sqrt(2);
+            part.r = newR;
+
+            let split = new Ball(
+                part.x + dirX * part.r,
+                part.y + dirY * part.r,
+                newR,
+                part.color,
+                part.name
+            );
+            split.isPlayer = true;
+            split.isSplitPart = true;
+            // 弹射距离 = 分裂前本体半径的1.5倍
+            let launchSpeed = originalR * 1.5 * 0.07;
+            split.launchVx = dirX * launchSpeed;
+            split.launchVy = dirY * launchSpeed;
+            split.mergeTimer = Date.now() + CONFIG.SPLIT_COOLDOWN;
+            part.mergeTimer = Date.now() + CONFIG.SPLIT_COOLDOWN;
+
+            playerParts.push(split);
+            balls.push(split);
+            splitCount++;
+
+            createParticles(part.x, part.y, part.color, 8);
+        }
+    }
+
+    // ============================================================
+    //  玩家分身死亡处理
+    // ============================================================
+    function onPlayerPartDie(part, cause) {
+        lastDieCause = cause;
+        // 如果还有其它分身存活，把第一个存活分身的引用设为player
+        let survivors = playerParts.filter(p => !p.isDie && p !== part);
+        if (survivors.length > 0) {
+            player = survivors[0];
+        }
+    }
+
+    // ============================================================
+    //  获取玩家中心点（多分身）
+    // ============================================================
+    function getPlayerCenter() {
+        let alive = playerParts.filter(p => !p.isDie);
+        if (alive.length === 0) return null;
+        let x = 0, y = 0;
+        for (let p of alive) { x += p.x; y += p.y; }
+        return { x: x / alive.length, y: y / alive.length, totalArea: alive.reduce((s, p) => s + p.area, 0) };
+    }
+
+    // ============================================================
+    //  摄像机更新（跟随所有分身中心 + 随分身间距自动缩放）
+    // ============================================================
+    function updateCamera() {
+        let alive = playerParts.filter(p => !p.isDie);
+        if (alive.length === 0) return;
+
+        // 中心点 = 所有分身的平均位置
+        let cx = 0, cy = 0, totalArea = 0;
+        for (let p of alive) {
+            cx += p.x;
+            cy += p.y;
+            totalArea += p.area;
+        }
+        cx /= alive.length;
+        cy /= alive.length;
+
+        camera.x += (cx - camera.x) * 0.1;
+        camera.y += (cy - camera.y) * 0.1;
+
+        // 计算所有分身的包围盒
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (let p of alive) {
+            minX = Math.min(minX, p.x - p.r);
+            maxX = Math.max(maxX, p.x + p.r);
+            minY = Math.min(minY, p.y - p.r);
+            maxY = Math.max(maxY, p.y + p.r);
+        }
+        let spreadW = maxX - minX;
+        let spreadH = maxY - minY;
+
+        // 体积缩放：体积越大视野越广
+        let totalR = Math.sqrt(totalArea / Math.PI);
+        let areaScale = 1 - (totalR - 22) * 0.003;
+
+        // 间距缩放：分身越分散视野越广，确保所有分身都可见
+        // 可见世界宽度 = W / scale，需要 >= spreadW * margin
+        let margin = 1.4; // 40%边距
+        let spreadScaleX = W / Math.max(spreadW * margin, 100);
+        let spreadScaleY = H / Math.max(spreadH * margin, 100);
+        let spreadScale = Math.min(spreadScaleX, spreadScaleY);
+
+        // 取两者中较小的（缩得更小=看得更远）
+        let targetScale = clamp(Math.min(areaScale, spreadScale), 0.12, 1);
+        camera.scale += (targetScale - camera.scale) * 0.05;
+    }
+
+    // ============================================================
+    //  渲染（支持多分身）
+    // ============================================================
+    function render() {
+        // 清屏
+        ctx.fillStyle = '#0a0a1a';
+        ctx.fillRect(0, 0, W, H);
+
+        if (gameState !== 'playing' && gameState !== 'dead') return;
+
+        ctx.save();
+        // 应用摄像机变换
+        let s = camera.scale;
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(s, s);
+        ctx.translate(-camera.x, -camera.y);
+
+        // 计算可见范围用于裁剪
+        let viewLeft = camera.x - (W / 2) / s;
+        let viewTop = camera.y - (H / 2) / s;
+        let viewRight = camera.x + (W / 2) / s;
+        let viewBottom = camera.y + (H / 2) / s;
+
+        // 绘制背景网格
+        drawGrid(viewLeft, viewTop, viewRight, viewBottom);
+
+        // 绘制世界边界
+        drawWorldBorder();
+
+        // 绘制食物
+        for (let food of foods) {
+            if (food.isDie) continue;
+            if (food.x + food.r < viewLeft || food.x - food.r > viewRight ||
+                food.y + food.r < viewTop || food.y - food.r > viewBottom) continue;
+            drawFood(food);
+        }
+
+        // 绘制球球（按半径从小到大排序，小的在下面）
+        let sortedBalls = [...balls].sort((a, b) => a.r - b.r);
+        for (let ball of sortedBalls) {
+            if (ball.isDie) continue;
+            if (ball.x + ball.r < viewLeft || ball.x - ball.r > viewRight ||
+                ball.y + ball.r < viewTop || ball.y - ball.r > viewBottom) continue;
+            drawBall(ball);
+        }
+
+        // 绘制刺球
+        for (let v of viruses) {
+            if (v.isDie) continue;
+            if (v.x + v.r < viewLeft || v.x - v.r > viewRight ||
+                v.y + v.r < viewTop || v.y - v.r > viewBottom) continue;
+            drawVirus(v);
+        }
+
+        // 绘制粒子
+        for (let p of particles) {
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+
+        // 绘制小地图
+        drawMinimap();
+    }
+
+    function drawGrid(left, top, right, bottom) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = 1;
+
+        let startX = Math.floor(left / CONFIG.GRID_SIZE) * CONFIG.GRID_SIZE;
+        let startY = Math.floor(top / CONFIG.GRID_SIZE) * CONFIG.GRID_SIZE;
+
+        ctx.beginPath();
+        for (let x = startX; x < right; x += CONFIG.GRID_SIZE) {
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, bottom);
+        }
+        for (let y = startY; y < bottom; y += CONFIG.GRID_SIZE) {
+            ctx.moveTo(left, y);
+            ctx.lineTo(right, y);
+        }
+        ctx.stroke();
+    }
+
+    function drawWorldBorder() {
+        ctx.strokeStyle = 'rgba(255, 80, 80, 0.4)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(0, 0, CONFIG.WORLD_W, CONFIG.WORLD_H);
+    }
+
+    function drawFood(food) {
+        ctx.fillStyle = food.color;
+        ctx.beginPath();
+        ctx.arc(food.x, food.y, food.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // 绘制刺球（病毒）—— 绿色带尖刺的齿轮形
+    function drawVirus(v) {
+        let r = Math.max(v.r, 1);
+        v.rotation = (v.rotation || 0) + 0.002; // 缓慢旋转
+
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        ctx.rotate(v.rotation);
+
+        // 尖刺形外轮廓
+        let spikes = 22;
+        let innerR = r * 0.82;
+        let outerR = r * 1.12;
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+            let radius = (i % 2 === 0) ? outerR : innerR;
+            let angle = (Math.PI / spikes) * i;
+            let px = Math.cos(angle) * radius;
+            let py = Math.sin(angle) * radius;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        // 径向渐变填充
+        let grad = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+        grad.addColorStop(0, '#33ff77');
+        grad.addColorStop(0.7, '#00cc44');
+        grad.addColorStop(1, '#007722');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // 边框
+        ctx.strokeStyle = '#005511';
+        ctx.lineWidth = Math.max(2, r * 0.05);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function drawBall(ball) {
+        let r = Math.max(ball.r, 1);
+
+        // 球体径向渐变
+        let grad = ctx.createRadialGradient(
+            ball.x - r * 0.3, ball.y - r * 0.3, r * 0.1,
+            ball.x, ball.y, r
+        );
+        grad.addColorStop(0, ball.lightenColor(ball.color, 80));
+        grad.addColorStop(0.7, ball.color);
+        grad.addColorStop(1, ball.lightenColor(ball.color, -40));
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 边框
+        ctx.strokeStyle = ball.lightenColor(ball.color, -20);
+        ctx.lineWidth = Math.max(2, r * 0.06);
+        ctx.stroke();
+
+        // 名字和分数
+        if (ball.name && r > 12) {
+            let fontSize = Math.max(10, Math.min(r * 0.35, 24));
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.font = `700 ${fontSize}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+            ctx.lineWidth = 3;
+            ctx.strokeText(ball.name, ball.x, ball.y - fontSize * 0.3);
+            ctx.fillText(ball.name, ball.x, ball.y - fontSize * 0.3);
+
+            // 分数
+            let scoreText = Math.floor(ball.area).toString();
+            ctx.font = `400 ${fontSize * 0.7}px sans-serif`;
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.strokeText(scoreText, ball.x, ball.y + fontSize * 0.4);
+            ctx.fillText(scoreText, ball.x, ball.y + fontSize * 0.4);
+        }
+    }
+
+    function drawMinimap() {
+        let mw = miniCanvas.width;
+        let mh = miniCanvas.height;
+        let cx = mw / 2;
+        let cy = mh / 2;
+        let scale = mw / CONFIG.WORLD_W;
+
+        miniCtx.clearRect(0, 0, mw, mh);
+
+        // 背景
+        miniCtx.fillStyle = 'rgba(10,10,30,0.6)';
+        miniCtx.beginPath();
+        miniCtx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
+        miniCtx.fill();
+
+        // 食物点（简化）
+        miniCtx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (let i = 0; i < foods.length; i += 5) {
+            let f = foods[i];
+            if (!f || f.isDie) continue;
+            miniCtx.fillRect(f.x * scale - 0.5, f.y * scale - 0.5, 1, 1);
+        }
+
+        // AI球
+        for (let b of balls) {
+            if (b.isDie || b.isFood || b.isPlayer) continue;
+            miniCtx.fillStyle = b.color;
+            miniCtx.beginPath();
+            miniCtx.arc(b.x * scale, b.y * scale, Math.max(2, b.r * scale), 0, Math.PI * 2);
+            miniCtx.fill();
+        }
+
+        // 刺球
+        miniCtx.fillStyle = 'rgba(0, 204, 68, 0.7)';
+        for (let v of viruses) {
+            if (v.isDie) continue;
+            miniCtx.beginPath();
+            miniCtx.arc(v.x * scale, v.y * scale, 2, 0, Math.PI * 2);
+            miniCtx.fill();
+        }
+
+        // 玩家
+        if (playerParts.length > 0) {
+            let center = getPlayerCenter();
+            if (center) {
+                miniCtx.fillStyle = '#fee440';
+                miniCtx.beginPath();
+                miniCtx.arc(center.x * scale, center.y * scale, 5, 0, Math.PI * 2);
+                miniCtx.fill();
+                // 玩家视野范围
+                miniCtx.strokeStyle = 'rgba(254,228,64,0.3)';
+                miniCtx.lineWidth = 1;
+                let vw = (W / camera.scale) * scale;
+                let vh = (H / camera.scale) * scale;
+                miniCtx.strokeRect(center.x * scale - vw/2, center.y * scale - vh/2, vw, vh);
+            }
+        }
+    }
+
+    // ============================================================
+    //  HUD更新（只保留排行榜）
+    // ============================================================
+    function updateHUD() {
+        // 排行榜
+        let sorted = [...balls].filter(b => !b.isDie).sort((a, b) => b.r - a.r);
+        let top10 = sorted.slice(0, 10);
+        let lbList = document.getElementById('lbList');
+        let html = '';
+        top10.forEach((b, i) => {
+            let isMe = (b.isPlayer || b.isSplitPart) ? ' me' : '';
+            let rank = i + 1;
+            html += `<div class="lb-row${isMe}">` +
+                `<span class="lb-rank">${rank}</span>` +
+                `<span class="lb-dot" style="background:${b.color}"></span>` +
+                `<span class="lb-name">${b.name}</span>` +
+                `<span class="lb-score">${Math.floor(b.area)}</span>` +
+                `</div>`;
+        });
+        lbList.innerHTML = html;
+    }
+
+    // ============================================================
+    //  玩家死亡处理
+    // ============================================================
+    function onPlayerDead(cause) {
+        if (gameState === 'dead') return;
+        gameState = 'dead';
+
+        let center = getPlayerCenter();
+        let totalR = center ? Math.sqrt(center.totalArea / Math.PI) : CONFIG.PLAYER_INIT_R;
+        let sorted = [...balls].filter(b => !b.isDie).sort((a, b) => b.r - a.r);
+        let rank = sorted.length + 1;
+
+        let elapsed = Math.floor((Date.now() - gameStartTime) / 1000);
+        let mins = Math.floor(elapsed / 60);
+        let secs = elapsed % 60;
+
+        document.getElementById('goCause').textContent = cause;
+        document.getElementById('finalScore').textContent = Math.floor(totalR);
+        document.getElementById('finalRank').textContent = '#' + rank;
+        document.getElementById('finalTime').textContent = `${mins}:${secs.toString().padStart(2,'0')}`;
+
+        setTimeout(() => {
+            document.getElementById('gameover').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('joystick').classList.add('hidden');
+            document.getElementById('actionGroup').style.display = 'none';
+        }, 800);
+    }
+
+    // ============================================================
+    //  游戏主循环
+    // ============================================================
+    function gameLoop(now) {
+        let dt = Math.min((now - lastFrameTime) / 16.67, 2); // 标准化到60fps
+        lastFrameTime = now;
+
+        if (gameState === 'playing') {
+            updatePlayer(dt);
+            updateAI(dt);
+            updateAIMerges(dt);
+            checkEatFood();
+            checkBallCollide();
+            checkVirusCollide();
+            checkFoodRush();
+            decayTopBalls(dt);
+            updateParticles(dt);
+            updateCamera();
+            updateHUD();
+
+            // 孢子飞行减速 + 生命周期（超时自动消失）
+            for (let f of foods) {
+                if (f.isSpore && !f.isDie) {
+                    f.vx *= 0.96;
+                    f.vy *= 0.96;
+                    f.x += f.vx * dt;
+                    f.y += f.vy * dt;
+                    // 边界限制
+                    f.x = clamp(f.x, f.r, CONFIG.WORLD_W - f.r);
+                    f.y = clamp(f.y, f.r, CONFIG.WORLD_H - f.r);
+                    // 生命周期：30秒后消失（约1800帧）
+                    f.sporeLife = (f.sporeLife || 0) + 1;
+                    if (f.sporeLife > 1800) {
+                        f.isDie = true;
+                    }
+                }
+            }
+            // 清理超时的孢子
+            foods = foods.filter(f => !f.isDie);
+
+            // 检查玩家是否全部死亡
+            if (playerParts.length === 0 && gameState === 'playing') {
+                onPlayerDead(lastDieCause || '你被吞并了');
+            }
+        }
+
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // ============================================================
+    //  触控 / 摇杆
+    // ============================================================
+    function initJoystick() {
+        let jsEl = document.getElementById('joystick');
+        let knob = document.getElementById('joystickKnob');
+
+        function getRelPos(touch) {
+            let rect = jsEl.getBoundingClientRect();
+            return {
+                x: touch.clientX - rect.left - rect.width / 2,
+                y: touch.clientY - rect.top - rect.height / 2,
+            };
+        }
+
+        function startJoystick(e) {
+            e.preventDefault();
+            let touch = e.touches ? e.touches[0] : e;
+            let pos = getRelPos(touch);
+            joystick.active = true;
+            joystick.dx = pos.x;
+            joystick.dy = pos.y;
+            joystick.id = e.touches ? touch.identifier : 'mouse';
+
+            let maxDist = 48;
+            let len = Math.sqrt(pos.x * pos.x + pos.y * pos.y);
+            let ratio = len > maxDist ? maxDist / len : 1;
+            knob.style.left = '50%';
+            knob.style.top = '50%';
+            knob.style.transform = `translate(calc(-50% + ${pos.x * ratio}px), calc(-50% + ${pos.y * ratio}px))`;
+        }
+
+        function moveJoystick(e) {
+            if (!joystick.active) return;
+            e.preventDefault();
+            let touch;
+            if (e.touches) {
+                for (let t of e.touches) {
+                    if (t.identifier === joystick.id) { touch = t; break; }
+                }
+                if (!touch) return;
+            } else {
+                touch = e;
+            }
+            let pos = getRelPos(touch);
+            joystick.dx = pos.x;
+            joystick.dy = pos.y;
+
+            let maxDist = 48;
+            let len = Math.sqrt(pos.x * pos.x + pos.y * pos.y);
+            let ratio = len > maxDist ? maxDist / len : 1;
+            knob.style.transform = `translate(calc(-50% + ${pos.x * ratio}px), calc(-50% + ${pos.y * ratio}px))`;
+        }
+
+        function endJoystick(e) {
+            joystick.active = false;
+            joystick.dx = 0;
+            joystick.dy = 0;
+            knob.style.transform = 'translate(-50%, -50%)';
+        }
+
+        jsEl.addEventListener('touchstart', startJoystick, { passive: false });
+        jsEl.addEventListener('touchmove', moveJoystick, { passive: false });
+        jsEl.addEventListener('touchend', endJoystick);
+        jsEl.addEventListener('touchcancel', endJoystick);
+        jsEl.addEventListener('mousedown', startJoystick);
+        document.addEventListener('mousemove', moveJoystick);
+        document.addEventListener('mouseup', endJoystick);
+    }
+
+    // ============================================================
+    //  颜色选择器
+    // ============================================================
+    function initColorPicker() {
+        let picker = document.getElementById('colorPicker');
+        COLORS.forEach((c, i) => {
+            let btn = document.createElement('div');
+            btn.className = 'color-btn' + (i === 0 ? ' selected' : '');
+            btn.style.background = c;
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedColor = c;
+            });
+            picker.appendChild(btn);
+        });
+    }
+
+    // ============================================================
+    //  开始游戏
+    // ============================================================
+    function startGame() {
+        playerName = document.getElementById('nameInput').value.trim() || '玩家';
+        initGame();
+        gameState = 'playing';
+        document.getElementById('menu').classList.add('hidden');
+        document.getElementById('gameover').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+        document.getElementById('joystick').classList.remove('hidden');
+        document.getElementById('actionGroup').style.display = 'flex';
+    }
+
+    // ============================================================
+    //  入口
+    // ============================================================
+    function init() {
+        initCanvas();
+        initColorPicker();
+        initJoystick();
+
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+        // 多指触控：按钮用 touchstart/touchend，与摇杆 touchmove 互不干扰
+        let spitBtn = document.getElementById('spitBtn');
+        let splitBtn = document.getElementById('splitBtn');
+
+        // 吐孢子：按下即触发，可连续点
+        spitBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            spitSpore();
+        }, { passive: false });
+        spitBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); }); // 阻止重复触发
+
+        // 分裂：按下即触发
+        splitBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            playerSplit();
+        }, { passive: false });
+        splitBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+
+        // 键盘控制（PC调试用）
+        window.addEventListener('keydown', (e) => {
+            if (gameState !== 'playing') return;
+            if (e.key === 'w' || e.key === 'ArrowUp') joystick.dy = -50;
+            if (e.key === 's' || e.key === 'ArrowDown') joystick.dy = 50;
+            if (e.key === 'a' || e.key === 'ArrowLeft') joystick.dx = -50;
+            if (e.key === 'd' || e.key === 'ArrowRight') joystick.dx = 50;
+            if (e.key === ' ' || e.key === 'q') spitSpore();
+            if (e.key === 'e') playerSplit();
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'w' || e.key === 's' || e.key === 'ArrowUp' || e.key === 'ArrowDown') joystick.dy = 0;
+            if (e.key === 'a' || e.key === 'd' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') joystick.dx = 0;
+        });
+
+        requestAnimationFrame(gameLoop);
+
+        // 注册 Service Worker (PWA离线缓存)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    }
+
+    // DOM加载完成
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+
+    </script>
+</body>
+</html>
